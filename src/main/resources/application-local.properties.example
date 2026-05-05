@@ -1,0 +1,21 @@
+# 手順:
+# 1. このファイルを同じディレクトリに application-local.properties としてコピーする
+# 2. 下の行のコメントを外して接続先・ユーザー名・パスワードを書く
+# 3. 起動時に spring.profiles.active=local を付ける。例:
+#    PowerShell: $env:SPRING_PROFILES_ACTIVE="local"; ./mvnw spring-boot:run
+#    PowerShell: ./mvnw spring-boot:run "-Dspring-boot.run.arguments=--spring.profiles.active=local"
+#    （-D の値全体をダブルクォートしないと、= で切れて Maven が誤解釈する）
+#
+# spring.datasource.url=jdbc:mysql://DBホスト名:3306/DB名
+# spring.datasource.username=DBユーザー名
+# spring.datasource.password=あなたのDBパスワード
+#
+# spring.security.user.name=ログイン用ユーザー名
+# spring.security.user.password={noop}ログイン用パスワード
+#
+# 環境変数でも可（例・PowerShell）:
+#   $env:SPRING_DATASOURCE_URL="jdbc:mysql://localhost:3306/myapp"
+#   $env:SPRING_DATASOURCE_USERNAME="myuser"
+#   $env:SPRING_DATASOURCE_PASSWORD="mypassword"
+#   $env:APP_SECURITY_USERNAME="demo"
+#   $env:APP_SECURITY_PASSWORD="{noop}demo"

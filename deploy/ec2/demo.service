@@ -1,0 +1,24 @@
+[Unit]
+Description=Spring Boot demo application
+After=network.target mysql.service mariadb.service
+# If MySQL/MariaDB runs on this host, uncomment one of the After= lines above so startup order is sane.
+
+[Service]
+Type=simple
+User=ec2-user
+Group=ec2-user
+WorkingDirectory=/opt/demo
+
+# Secrets and overrides (create on server; do not commit real values)
+EnvironmentFile=-/etc/demo/demo.env
+
+ExecStart=/usr/bin/java -Xms256m -Xmx512m -jar /opt/demo/demo.jar
+Restart=on-failure
+RestartSec=10
+
+# Hardening (optional; relax if something breaks)
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
