@@ -3,9 +3,12 @@ package com.example.demo.controller;
 import com.example.demo.entity.Event;
 import com.example.demo.service.EventService;
 import jakarta.validation.Valid;
+import org.springframework.security.core.Authentication;
 import org.springframework.stereotype.Controller;
 import org.springframework.ui.Model;
 import org.springframework.validation.BindingResult;
+import org.springframework.web.bind.WebDataBinder;
+import org.springframework.web.bind.annotation.InitBinder;
 import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.ModelAttribute;
 import org.springframework.web.bind.annotation.PathVariable;
@@ -29,13 +32,18 @@ public class EventController {
 		this.messageSource = messageSource;
 	}
 
+	@InitBinder
+	void initBinder(WebDataBinder binder) {
+		binder.setDisallowedFields("owner", "owner.id", "owner.username", "owner.password");
+	}
+
 	private String message(String code) {
 		return messageSource.getMessage(code, null, Locale.JAPAN);
 	}
 
 	@GetMapping
-	public String list(Model model) {
-		model.addAttribute("events", eventService.findAll());
+	public String list(Model model, Authentication authentication) {
+		model.addAttribute("events", eventService.findAllFor(authentication.getName()));
 		return "events/list";
 	}
 
@@ -47,18 +55,20 @@ public class EventController {
 	}
 
 	@PostMapping
-	public String create(@Valid @ModelAttribute("event") Event event, BindingResult bindingResult, Model model) {
+	public String create(@Valid @ModelAttribute("event") Event event, BindingResult bindingResult, Model model,
+			Authentication authentication) {
 		if (bindingResult.hasErrors()) {
 			model.addAttribute("formTitle", "イベント登録");
 			return "events/form";
 		}
-		eventService.save(event);
+		eventService.create(event, authentication.getName());
 		return "redirect:/events";
 	}
 
 	@GetMapping("/{id}/edit")
-	public String editForm(@PathVariable Long id, Model model, RedirectAttributes redirectAttributes) {
-		Optional<Event> optional = eventService.findById(id);
+	public String editForm(@PathVariable Long id, Model model, RedirectAttributes redirectAttributes,
+			Authentication authentication) {
+		Optional<Event> optional = eventService.findByIdFor(id, authentication.getName());
 		if (optional.isEmpty()) {
 			redirectAttributes.addFlashAttribute("errorMessage", message("error.event.notFound"));
 			return "redirect:/events";
@@ -73,29 +83,26 @@ public class EventController {
 			@Valid @ModelAttribute("event") Event event,
 			BindingResult bindingResult,
 			Model model,
-			RedirectAttributes redirectAttributes) {
-		if (event.getId() == null || !event.getId().equals(id)) {
-			event.setId(id);
-		}
+			RedirectAttributes redirectAttributes,
+			Authentication authentication) {
 		if (bindingResult.hasErrors()) {
+			event.setId(id);
 			model.addAttribute("formTitle", "イベント編集");
 			return "events/form";
 		}
-		if (eventService.findById(id).isEmpty()) {
+		if (!eventService.update(id, event, authentication.getName())) {
 			redirectAttributes.addFlashAttribute("errorMessage", message("error.event.notFound"));
 			return "redirect:/events";
 		}
-		eventService.save(event);
 		return "redirect:/events";
 	}
 
 	@PostMapping("/{id}/delete")
-	public String delete(@PathVariable Long id, RedirectAttributes redirectAttributes) {
-		if (eventService.findById(id).isEmpty()) {
+	public String delete(@PathVariable Long id, RedirectAttributes redirectAttributes, Authentication authentication) {
+		if (!eventService.delete(id, authentication.getName())) {
 			redirectAttributes.addFlashAttribute("errorMessage", message("error.event.notFound"));
 			return "redirect:/events";
 		}
-		eventService.deleteById(id);
 		redirectAttributes.addFlashAttribute("successMessage", message("success.event.deleted"));
 		return "redirect:/events";
 	}

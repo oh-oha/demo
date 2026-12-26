@@ -1,14 +1,16 @@
 package com.example.demo.service;
 
+import com.example.demo.entity.AppUser;
 import com.example.demo.entity.Event;
+import com.example.demo.repository.AppUserRepository;
 import com.example.demo.repository.EventRepository;
+import org.junit.jupiter.api.BeforeEach;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.orm.jpa.DataJpaTest;
 import org.springframework.context.annotation.Import;
 
 import java.time.LocalDate;
-import java.util.Optional;
 
 import static org.assertj.core.api.Assertions.assertThat;
 
@@ -22,54 +24,80 @@ class EventServiceTest {
 	@Autowired
 	private EventRepository eventRepository;
 
-	@Test
-	void findAllDelegatesToRepository() {
-		persist("イベント1", LocalDate.of(2026, 4, 1));
-		persist("イベント2", LocalDate.of(2026, 4, 2));
+	@Autowired
+	private AppUserRepository appUserRepository;
 
-		assertThat(eventService.findAll()).hasSize(2);
+	@BeforeEach
+	void users() {
+		saveUser("user01");
+		saveUser("user02");
 	}
 
 	@Test
-	void findByIdWhenPresent() {
-		Event saved = persist("検索", LocalDate.of(2026, 5, 1));
+	void findAllForReturnsOnlyThatUsersEvents() {
+		eventService.create(sample("ユーザー01の予定", LocalDate.of(2026, 4, 2)), "user01");
+		eventService.create(sample("ユーザー01の先の予定", LocalDate.of(2026, 4, 1)), "user01");
+		eventService.create(sample("ユーザー02の予定", LocalDate.of(2026, 4, 3)), "user02");
 
-		Optional<Event> found = eventService.findById(saved.getId());
-
-		assertThat(found).hasValueSatisfying(e -> assertThat(e.getTitle()).isEqualTo("検索"));
+		assertThat(eventService.findAllFor("user01"))
+				.extracting(Event::getTitle)
+				.containsExactly("ユーザー01の先の予定", "ユーザー01の予定");
+		assertThat(eventService.findAllFor("user02"))
+				.extracting(Event::getTitle)
+				.containsExactly("ユーザー02の予定");
 	}
 
 	@Test
-	void findByIdWhenMissing() {
-		assertThat(eventService.findById(9_999L)).isEmpty();
+	void findByIdForHidesAnotherUsersEvent() {
+		Event own = eventService.create(sample("自分の予定", LocalDate.of(2026, 5, 1)), "user01");
+
+		assertThat(eventService.findByIdFor(own.getId(), "user01")).isPresent();
+		assertThat(eventService.findByIdFor(own.getId(), "user02")).isEmpty();
+		assertThat(eventService.findByIdFor(9_999L, "user01")).isEmpty();
 	}
 
 	@Test
-	void savePersistsAndReturnsManaged() {
-		Event e = new Event();
-		e.setTitle("新規");
-		e.setEventDate(LocalDate.of(2026, 7, 1));
+	void updateKeepsOwnerAndRejectsAnotherUser() {
+		Event own = eventService.create(sample("旧", LocalDate.of(2026, 7, 1)), "user01");
+		Event changes = sample("更新後", LocalDate.of(2026, 7, 2));
+		changes.setLocation("会議室");
 
-		Event saved = eventService.save(e);
+		assertThat(eventService.update(own.getId(), changes, "user02")).isFalse();
+		assertThat(eventRepository.findById(own.getId())).hasValueSatisfying(e -> {
+			assertThat(e.getTitle()).isEqualTo("旧");
+			assertThat(e.getOwner().getUsername()).isEqualTo("user01");
+		});
 
-		assertThat(saved.getId()).isNotNull();
-		assertThat(eventRepository.findById(saved.getId())).isPresent();
+		assertThat(eventService.update(own.getId(), changes, "user01")).isTrue();
+		assertThat(eventRepository.findById(own.getId())).hasValueSatisfying(e -> {
+			assertThat(e.getTitle()).isEqualTo("更新後");
+			assertThat(e.getLocation()).isEqualTo("会議室");
+			assertThat(e.getOwner().getUsername()).isEqualTo("user01");
+		});
 	}
 
 	@Test
-	void deleteByIdRemovesRow() {
-		Event saved = persist("削除", LocalDate.of(2026, 8, 1));
-		Long id = saved.getId();
+	void deleteRemovesOnlyTheOwnersEvent() {
+		Event own = eventService.create(sample("削除", LocalDate.of(2026, 8, 1)), "user01");
 
-		eventService.deleteById(id);
+		assertThat(eventService.delete(own.getId(), "user02")).isFalse();
+		assertThat(eventRepository.findById(own.getId())).isPresent();
 
-		assertThat(eventRepository.findById(id)).isEmpty();
+		assertThat(eventService.delete(own.getId(), "user01")).isTrue();
+		assertThat(eventRepository.findById(own.getId())).isEmpty();
 	}
 
-	private Event persist(String title, LocalDate date) {
-		Event e = new Event();
-		e.setTitle(title);
-		e.setEventDate(date);
-		return eventRepository.save(e);
+	private void saveUser(String username) {
+		AppUser user = new AppUser();
+		user.setUsername(username);
+		user.setPassword("password");
+		appUserRepository.save(user);
+	}
+
+	private static Event sample(String title, LocalDate date) {
+		Event event = new Event();
+		event.setTitle(title);
+		event.setEventDate(date);
+		return event;
 	}
 }

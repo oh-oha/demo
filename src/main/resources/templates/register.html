@@ -1,0 +1,77 @@
+<!DOCTYPE html>
+<html xmlns:th="http://www.thymeleaf.org" lang="ja">
+<head>
+	<meta charset="UTF-8">
+	<meta name="viewport" content="width=device-width, initial-scale=1">
+	<title th:text="#{register.title}">新規登録</title>
+	<style>
+		:root {
+			font-family: system-ui, sans-serif;
+			color: #1a1a1a;
+			line-height: 1.5;
+		}
+		body {
+			max-width: 400px;
+			margin: 3rem auto;
+			padding: 0 1rem;
+		}
+		h1 { font-size: 1.5rem; margin-bottom: 1.25rem; }
+		.field { margin-bottom: 1rem; }
+		label {
+			display: block;
+			font-weight: 600;
+			font-size: 0.9rem;
+			margin-bottom: 0.25rem;
+		}
+		input[type="text"],
+		input[type="password"] {
+			width: 100%;
+			box-sizing: border-box;
+			padding: 0.5rem 0.6rem;
+			border: 1px solid #d1d5db;
+			border-radius: 6px;
+			font-size: 1rem;
+		}
+		.err { color: #b91c1c; font-size: 0.85rem; margin-top: 0.25rem; }
+		.btn {
+			display: inline-block;
+			padding: 0.5rem 1rem;
+			border-radius: 6px;
+			font-size: 0.95rem;
+			border: 1px solid transparent;
+			cursor: pointer;
+			background: #2563eb;
+			color: #fff;
+			width: 100%;
+			margin-top: 0.5rem;
+		}
+		.btn:hover { background: #1d4ed8; }
+		.links { margin-top: 1.25rem; font-size: 0.9rem; text-align: center; }
+		.links a { color: #2563eb; }
+	</style>
+</head>
+<body>
+	<h1 th:text="#{register.title}">新規登録</h1>
+
+	<form th:action="@{/register}" th:object="${registrationForm}" method="post" novalidate>
+		<div class="field">
+			<label for="username" th:text="#{register.username}">ユーザー名</label>
+			<input id="username" type="text" th:field="*{username}" autocomplete="username" required autofocus />
+			<p class="err" th:if="${#fields.hasErrors('username')}" th:errors="*{username}">error</p>
+		</div>
+		<div class="field">
+			<label for="password" th:text="#{register.password}">パスワード</label>
+			<input id="password" type="password" th:field="*{password}" autocomplete="new-password" required />
+			<p class="err" th:if="${#fields.hasErrors('password')}" th:errors="*{password}">error</p>
+		</div>
+		<div class="field">
+			<label for="confirmPassword" th:text="#{register.confirmPassword}">パスワード（確認）</label>
+			<input id="confirmPassword" type="password" th:field="*{confirmPassword}" autocomplete="new-password" required />
+			<p class="err" th:if="${#fields.hasErrors('confirmPassword')}" th:errors="*{confirmPassword}">error</p>
+		</div>
+		<button type="submit" class="btn" th:text="#{register.submit}">登録する</button>
+	</form>
+
+	<p class="links"><a th:href="@{/login}" th:text="#{register.toLogin}">ログインへ戻る</a></p>
+</body>
+</html>

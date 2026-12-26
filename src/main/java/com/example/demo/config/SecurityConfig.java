@@ -14,11 +14,12 @@ public class SecurityConfig {
 	public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
 		http
 				.authorizeHttpRequests(auth -> auth
-						.requestMatchers("/", "/login", "/error").permitAll()
+						.requestMatchers("/", "/login", "/register", "/error").permitAll()
 						.requestMatchers("/events/**").authenticated()
 						.anyRequest().authenticated())
 				.formLogin(form -> form
 						.loginPage("/login")
+						.defaultSuccessUrl("/events")
 						.permitAll())
 				.logout(logout -> logout
 						.logoutSuccessUrl("/login?logout")

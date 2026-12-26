@@ -9,7 +9,10 @@ import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMock
 import org.springframework.boot.test.autoconfigure.web.servlet.WebMvcTest;
 import org.springframework.boot.test.mock.mockito.MockBean;
 import org.springframework.context.MessageSource;
+import org.springframework.security.authentication.UsernamePasswordAuthenticationToken;
+import org.springframework.security.core.authority.AuthorityUtils;
 import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.request.RequestPostProcessor;
 
 import java.time.LocalDate;
 import java.util.List;
@@ -17,7 +20,6 @@ import java.util.Locale;
 import java.util.Optional;
 
 import static org.mockito.ArgumentMatchers.any;
-import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.ArgumentMatchers.isNull;
 import static org.mockito.Mockito.never;
@@ -54,9 +56,9 @@ class EventControllerTest {
 
 	@Test
 	void listReturnsView() throws Exception {
-		when(eventService.findAll()).thenReturn(List.of());
+		when(eventService.findAllFor("user01")).thenReturn(List.of());
 
-		mockMvc.perform(get("/events"))
+		mockMvc.perform(get("/events").with(asUser("user01")))
 				.andExpect(status().isOk())
 				.andExpect(view().name("events/list"))
 				.andExpect(model().attributeExists("events"));
@@ -73,24 +75,26 @@ class EventControllerTest {
 	@Test
 	void createValidRedirects() throws Exception {
 		mockMvc.perform(post("/events")
+						.with(asUser("user01"))
 						.param("title", "勉強会")
 						.param("eventDate", "2026-09-01")
 						.param("location", "オンライン"))
 				.andExpect(status().is3xxRedirection())
 				.andExpect(redirectedUrl("/events"));
 
-		verify(eventService).save(any(Event.class));
+		verify(eventService).create(any(Event.class), eq("user01"));
 	}
 
 	@Test
 	void createInvalidReturnsForm() throws Exception {
 		mockMvc.perform(post("/events")
+						.with(asUser("user01"))
 						.param("title", "")
 						.param("eventDate", ""))
 				.andExpect(status().isOk())
 				.andExpect(view().name("events/form"));
 
-		verify(eventService, never()).save(any(Event.class));
+		verify(eventService, never()).create(any(Event.class), any());
 	}
 
 	@Test
@@ -99,9 +103,9 @@ class EventControllerTest {
 		e.setId(1L);
 		e.setTitle("既存");
 		e.setEventDate(LocalDate.of(2026, 10, 1));
-		when(eventService.findById(1L)).thenReturn(Optional.of(e));
+		when(eventService.findByIdFor(1L, "user01")).thenReturn(Optional.of(e));
 
-		mockMvc.perform(get("/events/1/edit"))
+		mockMvc.perform(get("/events/1/edit").with(asUser("user01")))
 				.andExpect(status().isOk())
 				.andExpect(view().name("events/form"))
 				.andExpect(model().attribute("event", e));
@@ -109,9 +113,9 @@ class EventControllerTest {
 
 	@Test
 	void editFormWhenMissingRedirectsWithFlash() throws Exception {
-		when(eventService.findById(99L)).thenReturn(Optional.empty());
+		when(eventService.findByIdFor(99L, "user01")).thenReturn(Optional.empty());
 
-		mockMvc.perform(get("/events/99/edit"))
+		mockMvc.perform(get("/events/99/edit").with(asUser("user01")))
 				.andExpect(status().is3xxRedirection())
 				.andExpect(redirectedUrl("/events"))
 				.andExpect(flash().attribute("errorMessage", "指定したイベントは存在しません。"));
@@ -119,60 +123,60 @@ class EventControllerTest {
 
 	@Test
 	void updateValidRedirects() throws Exception {
-		Event existing = new Event();
-		existing.setId(2L);
-		existing.setTitle("旧");
-		existing.setEventDate(LocalDate.of(2026, 1, 1));
-		when(eventService.findById(2L)).thenReturn(Optional.of(existing));
+		when(eventService.update(eq(2L), any(Event.class), eq("user01"))).thenReturn(true);
 
 		mockMvc.perform(post("/events/2")
+						.with(asUser("user01"))
 						.param("id", "2")
 						.param("title", "更新後")
 						.param("eventDate", "2026-11-15"))
 				.andExpect(status().is3xxRedirection())
 				.andExpect(redirectedUrl("/events"));
 
-		verify(eventService).save(any(Event.class));
+		verify(eventService).update(eq(2L), any(Event.class), eq("user01"));
 	}
 
 	@Test
 	void updateWhenMissingRedirects() throws Exception {
-		when(eventService.findById(3L)).thenReturn(Optional.empty());
+		when(eventService.update(eq(3L), any(Event.class), eq("user01"))).thenReturn(false);
 
 		mockMvc.perform(post("/events/3")
+						.with(asUser("user01"))
 						.param("id", "3")
 						.param("title", "のみ")
 						.param("eventDate", "2026-12-01"))
 				.andExpect(status().is3xxRedirection())
 				.andExpect(redirectedUrl("/events"))
 				.andExpect(flash().attribute("errorMessage", "指定したイベントは存在しません。"));
-
-		verify(eventService, never()).save(any(Event.class));
 	}
 
 	@Test
 	void deleteWhenFoundRedirectsWithSuccessFlash() throws Exception {
-		Event e = new Event();
-		e.setId(4L);
-		when(eventService.findById(4L)).thenReturn(Optional.of(e));
+		when(eventService.delete(4L, "user01")).thenReturn(true);
 
-		mockMvc.perform(post("/events/4/delete"))
+		mockMvc.perform(post("/events/4/delete").with(asUser("user01")))
 				.andExpect(status().is3xxRedirection())
 				.andExpect(redirectedUrl("/events"))
 				.andExpect(flash().attribute("successMessage", "イベントを削除しました。"));
 
-		verify(eventService).deleteById(4L);
+		verify(eventService).delete(4L, "user01");
 	}
 
 	@Test
 	void deleteWhenMissingRedirectsWithErrorFlash() throws Exception {
-		when(eventService.findById(5L)).thenReturn(Optional.empty());
+		when(eventService.delete(5L, "user01")).thenReturn(false);
 
-		mockMvc.perform(post("/events/5/delete"))
+		mockMvc.perform(post("/events/5/delete").with(asUser("user01")))
 				.andExpect(status().is3xxRedirection())
 				.andExpect(redirectedUrl("/events"))
 				.andExpect(flash().attribute("errorMessage", "指定したイベントは存在しません。"));
+	}
 
-		verify(eventService, never()).deleteById(anyLong());
+	private static RequestPostProcessor asUser(String username) {
+		return request -> {
+			request.setUserPrincipal(new UsernamePasswordAuthenticationToken(username, "password",
+					AuthorityUtils.createAuthorityList("ROLE_USER")));
+			return request;
+		};
 	}
 }

@@ -1,7 +1,7 @@
 [Unit]
 Description=Spring Boot demo application
-After=network.target mysql.service mariadb.service
-# If MySQL/MariaDB runs on this host, uncomment one of the After= lines above so startup order is sane.
+After=network.target mariadb.service
+# When MariaDB runs on this host, the app starts after mariadb.service.
 
 [Service]
 Type=simple

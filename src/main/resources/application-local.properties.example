@@ -6,16 +6,18 @@
 #    PowerShell: ./mvnw spring-boot:run "-Dspring-boot.run.arguments=--spring.profiles.active=local"
 #    （-D の値全体をダブルクォートしないと、= で切れて Maven が誤解釈する）
 #
-# spring.datasource.url=jdbc:mysql://DBホスト名:3306/DB名
+# spring.datasource.url=jdbc:mariadb://DBホスト名:3306/DB名
 # spring.datasource.username=DBユーザー名
 # spring.datasource.password=あなたのDBパスワード
 #
-# spring.security.user.name=ログイン用ユーザー名
-# spring.security.user.password={noop}ログイン用パスワード
+# 未登録なら起動時に1ユーザーを作る。ほかの利用者は /register から登録する。
+# パスワードは平文（保存時にハッシュ化）か {noop}平文 のどちらでもよい。
+# app.security.bootstrap.username=ログイン用ユーザー名
+# app.security.bootstrap.password=ログイン用パスワード
 #
 # 環境変数でも可（例・PowerShell）:
-#   $env:SPRING_DATASOURCE_URL="jdbc:mysql://localhost:3306/myapp"
+#   $env:SPRING_DATASOURCE_URL="jdbc:mariadb://localhost:3306/myapp"
 #   $env:SPRING_DATASOURCE_USERNAME="myuser"
 #   $env:SPRING_DATASOURCE_PASSWORD="mypassword"
 #   $env:APP_SECURITY_USERNAME="demo"
-#   $env:APP_SECURITY_PASSWORD="{noop}demo"
+#   $env:APP_SECURITY_PASSWORD="demo"
